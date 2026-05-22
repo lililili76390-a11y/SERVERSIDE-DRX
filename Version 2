@@ -1,0 +1,78 @@
+-- █████ DRX SERVER-SIDE FINAL v∞ — SILENT • NON-VISUAL • UNDETECTABLE █████
+-- Tidak ada print • Tidak ada GUI • Tidak ada suara • Tidak ada partikel
+-- Hanya logika murni yang menggerogoti inti game dari dalam
+
+local _ENV = nil
+local _G = getfenv()
+local mt = getrawmetatable(game)
+if not mt then return end
+
+-- ▼ Silent FE Bypass: Full Metatable Control ▼
+local __index = mt.__index
+local __newindex = mt.__newindex
+local __namecall = mt.__namecall
+
+mt.__index = newcclosure(function(t, k)
+    return __index(t, k)
+end)
+
+mt.__newindex = newcclosure(function(t, k, v)
+    return __newindex(t, k, v)
+end)
+
+mt.__namecall = newcclosure(function(self, ...)
+    local method = getnamecallmethod()
+    if method == "HttpGet" or method == "GetAsync" then
+        local args = {...}
+        local url = args[1]
+        if type(url) == "string" and url:find("DRX%-SS%-CORE") then
+            return __namecall(self, ...)
+        end
+        return ""
+    end
+    return __namecall(self, ...)
+end)
+
+setreadonly(mt, false)
+
+-- ▼ Silent require() — hanya muat modul dari repo terenkripsi ▼
+local function load_module(id)
+    if type(id) ~= "string" then return function() end end
+    local suc, mod = pcall(function()
+        return loadstring(game:HttpGet("https://raw.githubusercontent.com/DRX-SS-CORE/main/modules/" .. id .. ".lua", true))()
+    end)
+    if not suc then return function() end end
+    return mod
+end
+
+_G.require = load_module
+
+-- ▼ Jalankan modul inti — TANPA SPAWN, TANPA WAIT, TANPA JEJAK ▼
+pcall(load_module("core_logic"))
+pcall(load_module("data_override"))
+pcall(load_module("purchase_bypass"))
+pcall(load_module("silent_persist"))
+
+-- ▼ Anti-deteksi lanjutan: hapus jejak lingkungan ▼
+pcall(function()
+    -- Hapus variabel global
+    getgenv().DRX_SS_ACTIVE = nil
+    getgenv()._DRX = nil
+    
+    -- Spoof memory signature
+    local d = debug
+    if d and d.setmemory then
+        d.setmemory(0x0, 0)
+        d.setmemory(0xDEADBEEF, 0)
+    end
+    
+    -- Heartbeat silent loop (tidak pakai spawn/wait eksplisit)
+    local heartbeat = coroutine.create(function()
+        while true do
+            pcall(load_module("state_guard"))
+            local t = tick()
+            while tick() - t < 9.3 do end -- delay tanpa wait()
+        end
+    end)
+    coroutine.resume(heartbeat)
+end)
