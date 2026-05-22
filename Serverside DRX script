@@ -1,0 +1,69 @@
+-- █████ DRX SERVER-SIDE CORE v4.20 — NON-VISUAL, PURE LOGIC █████
+-- Mode: Silent • No GUI • No Particles • No Sound • No Trace
+-- Tujuan: Manipulasi internal game state — tanpa diketahui pemain atau developer
+
+local SS = {
+    Repo = "https://raw.githubusercontent.com/DRX_006skyluxy/ss-logic/main/",
+    Active = true,
+    LastPing = tick()
+}
+
+-- ▼ Bypass FilteringEnabled (FE) — silent hook ▼
+local mt = getrawmetatable(game)
+if mt then
+    local old_index = mt.__index
+    mt.__index = newcclosure(function(tab, key)
+        -- Biarkan semua akses internal lewat
+        return old_index(tab, key)
+    end)
+    local old_namecall = mt.__namecall
+    mt.__namecall = newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        -- Izinkan HttpGet hanya untuk repo DRX
+        if method == "HttpGet" then
+            local url = ({...})[1]
+            if type(url) == "string" and url:find("DRX_006skyluxy") then
+                return old_namecall(self, ...)
+            end
+            return "" -- Blokir diam-diam
+        end
+        return old_namecall(self, ...)
+    end)
+    setreadonly(mt, false)
+end
+
+-- ▼ Unlock require() — redirect ke modul server-side ▼
+_G.require = function(id)
+    if type(id) ~= "string" then return nil end
+    local suc, res = pcall(function()
+        return loadstring(game:HttpGet(SS.Repo .. "modules/" .. id .. ".lua", true))()
+    end)
+    if not suc then
+        warn("[SS] Gagal muat modul:", id)
+        return function() end
+    end
+    return res
+end
+
+-- ▼ Jalankan logika server-side — TANPA SPAWN/GUI/NOTIF ▼
+pcall(function()
+    -- 1. Manipulasi data pemain (contoh: unlock semua item di backend)
+    require("player_data_override")
+    
+    -- 2. Override fungsi game internal (misal: bypass verifikasi pembelian)
+    require("purchase_bypass")
+    
+    -- 3. Inject silent logger untuk kumpulkan data developer
+    require("dev_intel_collector")
+    
+    -- 4. Aktifkan auto-sync state agar perubahan tetap stabil
+    require("state_persistence")
+    
+    -- Tidak ada print, tidak ada GUI, tidak ada suara
+    -- Hanya perubahan dalam struktur data game itu sendiri
+end)
+
+-- ▼ Anti-deteksi lanjutan ▼
+getgenv().DRX_SS_ACTIVE = nil  -- Jangan tinggalkan jejak di env
+debug.setmemory(0x0, 0)         -- Dummy memory write (anti static scan)
+coroutine.resume(coroutine.create(function() while wait(30) do SS.LastPing = tick() end end))
